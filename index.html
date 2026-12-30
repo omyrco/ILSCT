@@ -1,0 +1,222 @@
+<style>
+  .liquid-tracker-embed {
+    position: relative;
+    width: 100%;
+    min-height: 100vh;
+    overflow: hidden;
+    background: #0a0a0c;
+  }
+
+  .liquid-tracker-embed svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+
+  .liquid-ctrl-bar {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(17, 17, 22, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: rgba(255, 255, 255, 0.72);
+    user-select: none;
+  }
+
+  .liquid-ctrl-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .liquid-ctrl-item input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 72px;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.2);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .liquid-ctrl-item input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #ffffff;
+    cursor: pointer;
+  }
+
+  .liquid-ctrl-item input[type="range"]::-moz-range-thumb {
+    width: 11px;
+    height: 11px;
+    border: none;
+    border-radius: 50%;
+    background: #ffffff;
+    cursor: pointer;
+  }
+</style>
+
+<div class="liquid-tracker-embed">
+  <svg xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter class="liquid-gooey-filter">
+        <feGaussianBlur in="SourceGraphic" stdDeviation="16" result="blur"></feGaussianBlur>
+        <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -9" result="goo"></feColorMatrix>
+        <feComposite in="SourceGraphic" in2="goo" operator="atop"></feComposite>
+      </filter>
+
+      <radialGradient class="liquid-grad" cx="40%" cy="40%" r="60%">
+        <stop class="stop-1" offset="0%" stop-color="hsl(200, 95%, 60%)"></stop>
+        <stop class="stop-2" offset="60%" stop-color="hsl(238, 84%, 67%)"></stop>
+        <stop class="stop-3" offset="100%" stop-color="hsl(271, 91%, 65%)"></stop>
+      </radialGradient>
+    </defs>
+
+    <g class="liquid-group">
+      <circle class="liquid-blob" r="42"></circle>
+      <circle class="liquid-blob" r="34"></circle>
+      <circle class="liquid-blob" r="27"></circle>
+      <circle class="liquid-blob" r="21"></circle>
+      <circle class="liquid-blob" r="15"></circle>
+      <circle class="liquid-blob" r="10"></circle>
+    </g>
+  </svg>
+
+  <div class="liquid-ctrl-bar">
+    <label class="liquid-ctrl-item">
+      <span>HUE</span>
+      <input type="range" data-ctrl="hue" min="0" max="360" value="200">
+    </label>
+    <label class="liquid-ctrl-item">
+      <span>SIZE</span>
+      <input type="range" data-ctrl="size" min="0.4" max="2.2" step="0.05" value="1">
+    </label>
+    <label class="liquid-ctrl-item">
+      <span>SPEED</span>
+      <input type="range" data-ctrl="speed" min="0.05" max="0.55" step="0.01" value="0.24">
+    </label>
+  </div>
+</div>
+
+<script>
+  (() => {
+    const containers = document.querySelectorAll('.liquid-tracker-embed');
+
+    containers.forEach((container, idx) => {
+      if (container.dataset.liquidInitialized) return;
+      container.dataset.liquidInitialized = 'true';
+
+      // Unique SVG defs IDs to prevent collisions if embedded multiple times
+      const uid = `liquid-${idx}-${Math.random().toString(36).slice(2, 7)}`;
+      const filter = container.querySelector('.liquid-gooey-filter');
+      const grad = container.querySelector('.liquid-grad');
+      const group = container.querySelector('.liquid-group');
+      const blurNode = filter.querySelector('feGaussianBlur');
+
+      filter.id = `${uid}-goo`;
+      grad.id = `${uid}-grad`;
+      group.setAttribute('filter', `url(#${uid}-goo)`);
+      group.setAttribute('fill', `url(#${uid}-grad)`);
+
+      const stops = [
+        grad.querySelector('.stop-1'),
+        grad.querySelector('.stop-2'),
+        grad.querySelector('.stop-3')
+      ];
+
+      const blobs = Array.from(container.querySelectorAll('.liquid-blob'));
+      const baseRadii = [42, 34, 27, 21, 15, 10];
+
+      const state = {
+        hue: 200,
+        size: 1,
+        speed: 0.24
+      };
+
+      const hueInput = container.querySelector('[data-ctrl="hue"]');
+      const sizeInput = container.querySelector('[data-ctrl="size"]');
+      const speedInput = container.querySelector('[data-ctrl="speed"]');
+
+      const updateHue = (val) => {
+        const h = Number(val);
+        stops[0].setAttribute('stop-color', `hsl(${h}, 95%, 60%)`);
+        stops[1].setAttribute('stop-color', `hsl(${(h + 38) % 360}, 84%, 64%)`);
+        stops[2].setAttribute('stop-color', `hsl(${(h + 72) % 360}, 90%, 62%)`);
+      };
+
+      const updateSize = (val) => {
+        const scale = Number(val);
+        blobs.forEach((blob, i) => {
+          blob.setAttribute('r', (baseRadii[i] * scale).toFixed(1));
+        });
+        blurNode.setAttribute('stdDeviation', (16 * Math.max(0.65, scale)).toFixed(1));
+      };
+
+      hueInput.addEventListener('input', (e) => updateHue(e.target.value));
+      sizeInput.addEventListener('input', (e) => updateSize(e.target.value));
+      speedInput.addEventListener('input', (e) => {
+        state.speed = Number(e.target.value);
+      });
+
+      const rect = container.getBoundingClientRect();
+      const target = { x: rect.width / 2, y: rect.height / 2 };
+      const points = blobs.map(() => ({ x: target.x, y: target.y }));
+
+      const updateTarget = (clientX, clientY) => {
+        const bounds = container.getBoundingClientRect();
+        target.x = clientX - bounds.left;
+        target.y = clientY - bounds.top;
+      };
+
+      container.addEventListener('pointermove', (e) => {
+        if (e.target.closest('.liquid-ctrl-bar')) return;
+        updateTarget(e.clientX, e.clientY);
+      }, { passive: true });
+
+      container.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.liquid-ctrl-bar')) return;
+        updateTarget(e.clientX, e.clientY);
+      }, { passive: true });
+
+      const animate = () => {
+        let leadX = target.x;
+        let leadY = target.y;
+
+        points.forEach((pt, index) => {
+          const ease = index === 0 ? state.speed * 0.85 : state.speed;
+          pt.x += (leadX - pt.x) * ease;
+          pt.y += (leadY - pt.y) * ease;
+
+          blobs[index].setAttribute('cx', pt.x.toFixed(2));
+          blobs[index].setAttribute('cy', pt.y.toFixed(2));
+
+          leadX = pt.x;
+          leadY = pt.y;
+        });
+
+        requestAnimationFrame(animate);
+      };
+
+      animate();
+    });
+  })();
+</script>
